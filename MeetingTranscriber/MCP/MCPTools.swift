@@ -134,7 +134,21 @@ enum MCPTools {
         )
     ]
 
+    /// The catalog a client may see. In read-only mode only tools annotated
+    /// `readOnlyHint: true` are listed, so a tool added later without that
+    /// annotation stays hidden from read-only clients by default.
+    static func definitions(readOnly: Bool) -> [Tool] {
+        readOnly ? definitions.filter { $0.annotations.readOnlyHint == true } : definitions
+    }
+
     // MARK: - Dispatch
+
+    static func handle(name: String, arguments: [String: Value]?, readOnly: Bool) async -> CallTool.Result {
+        if readOnly, !definitions(readOnly: true).contains(where: { $0.name == name }) {
+            return errorResult("Tool \(name) is not available on this read-only endpoint.")
+        }
+        return await handle(name: name, arguments: arguments)
+    }
 
     static func handle(name: String, arguments: [String: Value]?) async -> CallTool.Result {
         switch name {

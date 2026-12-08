@@ -28,6 +28,7 @@
 		2A45E9953A2F41E23648668C /* UpdateControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50D2A5EC718BF4F7E6A7C696 /* UpdateControllerTests.swift */; };
 		2AD40271BB8DAC23E08BD939 /* AudioPlayerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DBF4A5AA0765B8AC813D0A /* AudioPlayerCard.swift */; };
 		2B949EB0180E613EB8577CF0 /* MicrosoftCognitiveServicesSpeech-macOS in Frameworks */ = {isa = PBXBuildFile; productRef = 1DF6DAA5ECD371AB2CBD37E9 /* MicrosoftCognitiveServicesSpeech-macOS */; };
+		2BA2887E29780939AB340C88 /* MCPInitializeSanitizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E0D06851D6C2788B4438DCD /* MCPInitializeSanitizerTests.swift */; };
 		2BBAC52BB8161EEE5E180C56 /* WordReplacementService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD253098B51F28EB52CB220 /* WordReplacementService.swift */; };
 		2CEEF2595E69E677AEF89E33 /* ImportFileSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9DF34BD84516093E582B6AD /* ImportFileSheet.swift */; };
 		2E99110D5633D28565C2B15A /* MixerWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0100D04561D3DA136184D52 /* MixerWriter.swift */; };
@@ -126,6 +127,7 @@
 		DAF20D738FE4935C93466CF3 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85B1F17182686AEEE558E198 /* RootView.swift */; };
 		DE7185F5C9D8CC94B956BA12 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C8072DD9DA5CE0CB00722E /* SettingsView.swift */; };
 		E8CEC72D186DCB1C84697127 /* WebhookSendButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA45DA3EE543EB4ADAB8AF1 /* WebhookSendButton.swift */; };
+		E9B14A3E38D676F994C77C6C /* MCPToolsReadOnlyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E616140A9EECEA941ABE8CF /* MCPToolsReadOnlyTests.swift */; };
 		EFD9FB227D6535568B43C43B /* PendingRecordingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CD0EAED7F897B0D9B7F4C6 /* PendingRecordingStoreTests.swift */; };
 		F225376BF7B77FCC67E83A25 /* PhoneCallLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5054C55693C0ABB19DB7015E /* PhoneCallLookup.swift */; };
 		F2B91F23BC34499C84F3DB78 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D29F0AD58655A7C4E5F3E987 /* AppState.swift */; };
@@ -161,9 +163,11 @@
 		054129A7090A4280D11DAD5F /* MeetingTranscriber.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MeetingTranscriber.entitlements; sourceTree = "<group>"; };
 		07118CE8E743DE6F1110C42E /* ParakeetEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParakeetEngine.swift; sourceTree = "<group>"; };
 		083C2819FEABBB6CDDEF36F4 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		0E0D06851D6C2788B4438DCD /* MCPInitializeSanitizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPInitializeSanitizerTests.swift; sourceTree = "<group>"; };
 		159BFB364327253A27D37567 /* RecordingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingCoordinator.swift; sourceTree = "<group>"; };
 		1AA45DA3EE543EB4ADAB8AF1 /* WebhookSendButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebhookSendButton.swift; sourceTree = "<group>"; };
 		1C72F83AAB72FB3D681FAF15 /* SystemAudioCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioCapture.swift; sourceTree = "<group>"; };
+		1E616140A9EECEA941ABE8CF /* MCPToolsReadOnlyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPToolsReadOnlyTests.swift; sourceTree = "<group>"; };
 		1EFCAADFF16701FAABD36947 /* TranscriptMergerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptMergerTests.swift; sourceTree = "<group>"; };
 		2090EEE4DE0CDE241F604ED7 /* AzureDeployment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureDeployment.swift; sourceTree = "<group>"; };
 		22DD73103EF9029FE0045631 /* WhisperEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperEngine.swift; sourceTree = "<group>"; };
@@ -412,6 +416,8 @@
 				31F58F4E87E62C950348C035 /* MAISegmenterTests.swift */,
 				FDD3F9EA94001A3B77013503 /* MAITranscribeEngineLiveTests.swift */,
 				4F7C63070B950873957610F6 /* MAITranscribeEngineTests.swift */,
+				0E0D06851D6C2788B4438DCD /* MCPInitializeSanitizerTests.swift */,
+				1E616140A9EECEA941ABE8CF /* MCPToolsReadOnlyTests.swift */,
 				AFFC6E02D883DDE51789ACAE /* MeetingDetectorTests.swift */,
 				CB7E5A3661A6773B90AB7000 /* MeetingEndTrackerTests.swift */,
 				8F60777EC9484C48BD0D9A5D /* MeetingLookupTests.swift */,
@@ -589,7 +595,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					16E4487E6357E795F6317690 = {
 						DevelopmentTeam = QK4DL6P9RS;
@@ -661,6 +667,8 @@
 				00E3D8458EC85CB989E92FE7 /* MAISegmenterTests.swift in Sources */,
 				643785A6A98C4C07BBFEA89A /* MAITranscribeEngineLiveTests.swift in Sources */,
 				A4EDB35392CFE4215DF3A890 /* MAITranscribeEngineTests.swift in Sources */,
+				2BA2887E29780939AB340C88 /* MCPInitializeSanitizerTests.swift in Sources */,
+				E9B14A3E38D676F994C77C6C /* MCPToolsReadOnlyTests.swift in Sources */,
 				F8FE95679B863CFC10AB44BB /* MeetingDetectorTests.swift in Sources */,
 				111A721E7899FA819F95F829 /* MeetingEndTrackerTests.swift in Sources */,
 				1D7AD105D176E76478F3CF5C /* MeetingLookupTests.swift in Sources */,

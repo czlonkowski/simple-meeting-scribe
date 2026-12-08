@@ -15,7 +15,8 @@ client on the same Mac) can list, read, filter, and tag your transcripts.
   localhost. Other devices on your network cannot reach it.
 - **Mostly read-only.** Tools cannot record, delete, or summarize. The
   `set_tags` tool can replace a transcript's tag list through the running
-  app, and persists the updated transcript JSON/Markdown.
+  app, and persists the updated transcript JSON/Markdown. A
+  [read-only endpoint](#read-only-endpoint-and-chatgpt) leaves it out.
 
 ## Tools
 
@@ -90,13 +91,65 @@ curl -sS http://127.0.0.1:47823/mcp \
 A healthy response is a JSON-RPC envelope listing the five tools
 above.
 
+## Read-only endpoint and ChatGPT
+
+The same listener also serves `http://127.0.0.1:47823/mcp-readonly`. It
+lists only tools annotated `readOnlyHint: true`, so `set_tags` is absent
+and calling it returns an error. Use it for any client that should read
+transcripts but never change them.
+
+ChatGPT can reach it through the
+[OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels):
+`tunnel-client` runs on the Mac, makes only outbound connections to
+OpenAI, and forwards ChatGPT's MCP requests to the local endpoint. No
+port is opened to the internet.
+
+1. Create a tunnel at platform.openai.com → Settings → Tunnels, and a
+   runtime API key with Tunnels Read + Use.
+2. Create a profile pointing at the read-only endpoint:
+
+   ```sh
+   tunnel-client init --sample sample_mcp_remote_no_auth \
+     --profile meeting-transcriber --tunnel-id tunnel_... \
+     --mcp-server-url http://127.0.0.1:47823/mcp-readonly \
+     --health-listen-addr 127.0.0.1:47824
+   tunnel-client doctor --profile meeting-transcriber
+   tunnel-client run --profile meeting-transcriber
+   ```
+
+   `tunnel-client` reads the key from `CONTROL_PLANE_API_KEY` (or a
+   `file:` reference). To keep it in the Keychain, have a launchd agent
+   run a wrapper that exports it from `security find-generic-password -w`.
+   Store it with `security add-generic-password -w "$(pbpaste)"`: the
+   interactive `-w` prompt silently truncates input to 128 characters,
+   shorter than an OpenAI project key.
+3. In ChatGPT: Plugins → + → Add custom MCP server → Connection: Tunnel,
+   pick the tunnel, Authentication: none.
+
+It works only while the Mac is awake and both the app and
+`tunnel-client` are running.
+
+Two compatibility shims make the handshake work with ChatGPT's client.
+It probes with `server/discover` and an `MCP-Protocol-Version` newer
+than the SDK knows; the server drops unknown version headers so the
+probe gets "method not found" and the client falls back to
+`initialize`. Its `initialize` sends nested objects in
+`capabilities.experimental`, which swift-sdk 0.12.x cannot decode; the
+server strips that field before the SDK sees it.
+
+Each request is logged as one line (path, JSON-RPC method and id,
+protocol version, HTTP status, never arguments or results) to
+`/tmp/meeting-transcriber-mcp.log`.
+
 ## Limits and non-goals
 
 - **Stateless transport.** No server-initiated notifications, no SSE,
   no session resumption. Each tool call is one round-trip.
 - **No auth.** The localhost-only binding is the only fence. Don't
-  open the port in a firewall or expose it through a tunnel without
-  adding a bearer token first.
+  open the port in a firewall or expose it through a public tunnel
+  (ngrok and the like) without adding a bearer token first. The OpenAI
+  tunnel above is different: only your OpenAI organization can use it,
+  and it should point at `/mcp-readonly`.
 - **Fixed port.** If `47823` is already taken by another process, the
   listener fails silently and the rest of the app keeps working —
   check `Console.app` for an `MCP: NWListener init failed` line.

@@ -23,6 +23,10 @@ final class MCPLocalServer: @unchecked Sendable {
     static let port: UInt16 = 47823
     /// Path matched by the request handler. Anything else returns 404.
     static let endpointPath = "/mcp"
+    /// Same server without write tools (`set_tags`). Meant for clients that
+    /// reach the app through a relay such as the OpenAI MCP tunnel, which
+    /// should be able to read transcripts but never change them.
+    static let readOnlyEndpointPath = "/mcp-readonly"
 
     private let queue = DispatchQueue(label: "com.czlonkowski.MeetingTranscriber.mcp", qos: .utility)
 
@@ -121,21 +125,73 @@ final class MCPLocalServer: @unchecked Sendable {
             let parsed = try await readRequest(from: connection)
             let request = HTTPRequest(
                 method: parsed.method,
-                headers: parsed.headers,
-                body: parsed.body.isEmpty ? nil : parsed.body,
+                headers: Self.droppingUnsupportedProtocolVersion(parsed.headers),
+                body: parsed.body.isEmpty ? nil : Self.sanitizedInitializeBody(parsed.body),
                 path: parsed.path
             )
             let response: HTTPResponse
             if parsed.path == Self.endpointPath {
-                response = await handleMCP(request)
+                response = await handleMCP(request, readOnly: false)
+            } else if parsed.path == Self.readOnlyEndpointPath {
+                response = await handleMCP(request, readOnly: true)
             } else {
                 response = .error(statusCode: 404, .invalidRequest("Not Found"))
             }
+            Self.logExchange(parsed, status: response.statusCode)
             try await writeResponse(response, to: connection)
         } catch {
             // Client disconnected, malformed request, etc — just close.
             NSLog("MCP: connection closed — %@", String(describing: error))
         }
+    }
+
+    /// Removes an `MCP-Protocol-Version` header naming a version the SDK does
+    /// not know. Newer clients (ChatGPT through the OpenAI MCP tunnel sends
+    /// `2026-07-28`) probe with `server/discover` first and fall back to
+    /// `initialize` when the server answers "method not found". The SDK would
+    /// instead reject the header with HTTP 400 and a JSON-RPC error without an
+    /// `id`, which such clients treat as a broken server. Without the header
+    /// the request is handled as the default negotiated version.
+    static func droppingUnsupportedProtocolVersion(_ headers: [String: String]) -> [String: String] {
+        headers.filter { name, value in
+            name.caseInsensitiveCompare(HTTPHeaderName.protocolVersion) != .orderedSame
+                || Version.supported.contains(value)
+        }
+    }
+
+    /// Drops `params.capabilities.experimental` from an `initialize` request.
+    /// swift-sdk 0.12.x decodes client `experimental` capabilities as
+    /// `[String: String]`, so a client sending nested objects there (ChatGPT
+    /// sends `{"openai/visibility": {"enabled": true}}`) fails the whole
+    /// handshake with "data couldn't be read". The server never reads client
+    /// capabilities, so removing them is harmless. Other bodies pass through.
+    static func sanitizedInitializeBody(_ body: Data) -> Data {
+        guard var message = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              message["method"] as? String == "initialize",
+              var params = message["params"] as? [String: Any],
+              var capabilities = params["capabilities"] as? [String: Any],
+              capabilities["experimental"] != nil
+        else { return body }
+        capabilities.removeValue(forKey: "experimental")
+        params["capabilities"] = capabilities
+        message["params"] = params
+        return (try? JSONSerialization.data(withJSONObject: message)) ?? body
+    }
+
+    /// One line per request in the MCP log: path, JSON-RPC method and id,
+    /// protocol version header, and response status. No arguments or results,
+    /// so transcript content never reaches the log.
+    private static func logExchange(_ request: ParsedHTTPRequest, status: Int) {
+        var method = "-"
+        var id = "-"
+        if let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] {
+            method = object["method"] as? String ?? (object["result"] != nil ? "(response)" : "-")
+            if let rawID = object["id"] { id = "\(rawID)" }
+        }
+        let version = request.headers
+            .first { $0.key.caseInsensitiveCompare(HTTPHeaderName.protocolVersion) == .orderedSame }?
+            .value ?? "-"
+        log("\(request.method) \(request.path) rpc=\(method) id=\(id) version=\(version) → \(status)")
     }
 
     /// Handle one MCP request with a fresh, single-use server + transport.
@@ -147,14 +203,16 @@ final class MCPLocalServer: @unchecked Sendable {
     /// request its own uninitialized server sidesteps that entirely —
     /// `initialize` always succeeds, and because the server runs non-strict,
     /// `tools/list` / `tools/call` need no prior init within the request.
-    private func handleMCP(_ request: HTTPRequest) async -> HTTPResponse {
+    private func handleMCP(_ request: HTTPRequest, readOnly: Bool) async -> HTTPResponse {
         let server = Server(
             name: "meeting-transcriber",
             version: "0.1.0",
-            instructions: "Search, read, and tag locally stored meeting transcripts.",
+            instructions: readOnly
+                ? "Search and read locally stored meeting transcripts."
+                : "Search, read, and tag locally stored meeting transcripts.",
             capabilities: .init(tools: .init(listChanged: false))
         )
-        await registerHandlers(on: server)
+        await registerHandlers(on: server, readOnly: readOnly)
 
         let transport = StatelessHTTPServerTransport()
         do {
@@ -172,12 +230,12 @@ final class MCPLocalServer: @unchecked Sendable {
 
     // MARK: - Tool registration
 
-    private func registerHandlers(on server: Server) async {
+    private func registerHandlers(on server: Server, readOnly: Bool) async {
         await server.withMethodHandler(ListTools.self) { _ in
-            ListTools.Result(tools: MCPTools.definitions)
+            ListTools.Result(tools: MCPTools.definitions(readOnly: readOnly))
         }
         await server.withMethodHandler(CallTool.self) { params in
-            await MCPTools.handle(name: params.name, arguments: params.arguments)
+            await MCPTools.handle(name: params.name, arguments: params.arguments, readOnly: readOnly)
         }
     }
 }
