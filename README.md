@@ -37,9 +37,9 @@ it, reshape it — it's yours.
 
 **Summarize**
 - Summary, action items and a title, on-device with
-  [MLX](https://github.com/ml-explore/mlx-swift-lm) or with your own Azure
-  OpenAI deployments. Pick the model per meeting, or let every new transcript
-  be summarized automatically.
+  [MLX](https://github.com/ml-explore/mlx-swift-lm) or in the cloud with your
+  own Azure OpenAI, OpenAI, Anthropic or OpenRouter key. Pick the model per
+  meeting, or let every new transcript be summarized automatically.
 
 **Automate with n8n**
 - **Send to n8n** posts a transcript as JSON — metadata, tags, speakers,
@@ -63,9 +63,10 @@ it, reshape it — it's yours.
 
 **Cloud — for speed and quality.** MAI-Transcribe-2 and ElevenLabs Scribe
 transcribe an hour-long meeting in under a minute and gave the best accuracy
-and speaker separation in my tests, Polish included. Azure OpenAI writes
-summaries without loading a model on your Mac. You bring your own keys, so
-the audio and text go to your own Azure or ElevenLabs account. If MAI fails
+and speaker separation in my tests, Polish included. Azure OpenAI, OpenAI,
+Anthropic or OpenRouter write summaries without loading a model on your Mac.
+You bring your own keys, so the audio and text go to your own accounts.
+OpenRouter requests only go to providers that don't store or train on them. If MAI fails
 and an ElevenLabs key is set, the app retries with Scribe on its own.
 
 **Local — when privacy matters most.** Whisper or Parakeet plus an MLX
@@ -181,7 +182,7 @@ MeetingTranscriber/
 ├── App/         # @main, AppState, menu-bar extra, notifications, updates
 ├── Capture/     # mic + system audio, process taps, meeting/call detection
 ├── Transcribe/  # Whisper, Parakeet, MAI, Scribe, diarization, pipeline
-├── Summarize/   # MLX and Azure OpenAI summaries, prompts
+├── Summarize/   # MLX and cloud (Azure OpenAI, OpenAI, Anthropic, OpenRouter) summaries, prompts
 ├── Storage/     # transcripts, tags, glossary, summaries, Keychain, n8n webhooks
 ├── MCP/         # local MCP server and tools
 ├── Models/      # shared model types

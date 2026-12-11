@@ -24,10 +24,10 @@ final class SpeakerCorrectionLiveTests: XCTestCase {
               let output = env["SPEAKER_TEST_OUTPUT"] else {
             throw XCTSkip("Set the AZURE_OPENAI_* and SPEAKER_TEST_* variables to run the live speaker correction")
         }
-        let effort = env["AZURE_OPENAI_EFFORT"].flatMap(AzureDeployment.ReasoningEffort.init(rawValue:)) ?? .none
-        let deployment = AzureDeployment(endpoint: endpoint, deployment: deploymentName,
+        let effort = env["AZURE_OPENAI_EFFORT"].flatMap(ReasoningEffort.init(rawValue:)) ?? .none
+        let deployment = CloudModel(endpoint: endpoint, deployment: deploymentName,
                                          reasoningEffort: effort)
-        let client = try AzureOpenAIClient(deployment: deployment, apiKey: key)
+        let client = try OpenAICompatibleClient(model: deployment, apiKey: key)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601   // as TranscriptStore saves it
         let doc = try decoder.decode(TranscriptDocument.self,

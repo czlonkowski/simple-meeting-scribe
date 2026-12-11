@@ -545,15 +545,17 @@ struct TranscriptDetailView: View {
         }
     }
 
-    /// Per-meeting LLM picker: local MLX models, then the Azure deployments
-    /// from Settings. Defaults to the Settings model for the transcript's
+    /// Per-meeting LLM picker: local MLX models, then the cloud models from
+    /// Settings. Defaults to the Settings model for the transcript's
     /// language; selecting a non-default model persists the choice on the
     /// document. Every pass of the run (speakers, summary, title) uses it.
     @ViewBuilder
     private func summaryModelMenu(for doc: TranscriptDocument) -> some View {
         let langDefault = appState.defaultSummaryModel(for: doc.language)
         let effective = doc.summaryModelOverride ?? langDefault
-        let isAzure = if case .azure = effective { true } else { false }
+        let cloudProvider: CloudProvider? = if case .cloud(let id) = effective {
+            appState.cloudModel(id: id)?.provider
+        } else { nil }
 
         Menu {
             // Per-meeting override is explicit user intent — list every model.
@@ -568,16 +570,16 @@ struct TranscriptDetailView: View {
                     }
                 }
             }
-            Section("Azure OpenAI") {
-                ForEach(appState.azureDeployments) { d in
-                    summaryModelButton(.azure(d.id), effective: effective, langDefault: langDefault) {
+            Section("Cloud") {
+                ForEach(appState.cloudModels) { m in
+                    summaryModelButton(.cloud(m.id), effective: effective, langDefault: langDefault) {
                         EmptyView()
                     }
                 }
                 SettingsLink {
-                    Text(appState.azureDeployments.isEmpty
-                         ? "Add Azure Deployment…"
-                         : "Manage Azure Deployments…")
+                    Text(appState.cloudModels.isEmpty
+                         ? "Add Cloud Model…"
+                         : "Manage Cloud Models…")
                 }
             }
             if doc.summaryModelOverride != nil {
@@ -587,16 +589,16 @@ struct TranscriptDetailView: View {
                 }
             }
         } label: {
-            Label(appState.shortName(for: effective), systemImage: isAzure ? "cloud" : "cpu")
+            Label(appState.shortName(for: effective), systemImage: effective.isCloud ? "cloud" : "cpu")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
         .chipHover()
-        .help(isAzure
-              ? "Summarizing with an Azure OpenAI deployment — the transcript is sent to your Azure resource. Choose the LLM for the summary and title."
-              : "Choose the LLM used for the summary and title. Defaults to the Settings model for this language.")
+        .help(cloudProvider.map {
+            "Summarizing with a \($0.displayName) model — the transcript is sent to \($0.displayName). Choose the LLM for the summary and title."
+        } ?? "Choose the LLM used for the summary and title. Defaults to the Settings model for this language.")
     }
 
     private func summaryModelButton<Detail: View>(

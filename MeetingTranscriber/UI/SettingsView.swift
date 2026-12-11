@@ -664,7 +664,7 @@ private struct SummarySettingsView: View {
     @State private var selectedGlossaryIDs: Set<UUID> = []
     @State private var newGlossaryTerm: String = ""
     @State private var newGlossaryDefinition: String = ""
-    @State private var editingDeployment: AzureDeployment?
+    @State private var editingCloudModel: CloudModel?
 
     var body: some View {
         @Bindable var state = appState
@@ -715,22 +715,26 @@ private struct SummarySettingsView: View {
             }
 
             Section {
-                ForEach(appState.azureDeployments) { deployment in
-                    AzureDeploymentRow(deployment: deployment) {
-                        editingDeployment = deployment
+                ForEach(appState.cloudModels) { model in
+                    CloudModelRow(model: model) {
+                        editingCloudModel = model
                     }
                 }
-                Button {
-                    editingDeployment = AzureDeployment()
+                Menu {
+                    ForEach(CloudProvider.allCases) { provider in
+                        Button(provider.displayName) {
+                            editingCloudModel = CloudModel(provider: provider)
+                        }
+                    }
                 } label: {
-                    Label("Add Deployment…", systemImage: "plus")
+                    Label("Add Cloud Model…", systemImage: "plus")
                 }
-                .buttonStyle(.pressable)
+                .fixedSize()
             } header: {
-                Text("Azure OpenAI deployments")
+                Text("Cloud models")
                     .font(Theme.sectionTitleFont)
             } footer: {
-                Text("Summarizing with an Azure deployment sends the transcript to that Azure resource. Pick a deployment as a default above or per meeting next to the Summarize button. Keys are stored in the macOS Keychain.")
+                Text("Azure OpenAI, OpenAI, Anthropic and OpenRouter. Summarizing with a cloud model sends the transcript to that service. Pick a model as a default above or per meeting next to the Summarize button. Keys are stored in the macOS Keychain, one per Azure resource or provider.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -859,13 +863,13 @@ private struct SummarySettingsView: View {
             englishPromptDraft = appState.systemPromptEnglish
             polishPromptDraft  = appState.systemPromptPolish
         }
-        .sheet(item: $editingDeployment) { deployment in
-            AzureDeploymentEditor(deployment: deployment)
+        .sheet(item: $editingCloudModel) { model in
+            CloudModelEditor(model: model)
         }
     }
 
-    /// Local models that support `language`, then every Azure deployment
-    /// (the cloud models are multilingual).
+    /// Local models that support `language`, then every cloud model (they
+    /// are multilingual).
     private func defaultModelPicker(_ title: String, language: TranscriptionLanguage) -> some View {
         Picker(title, selection: Binding(
             get: { appState.defaultSummaryModel(for: language) },
@@ -874,10 +878,10 @@ private struct SummarySettingsView: View {
             ForEach(LanguageModel.allCases.filter { $0.supportedLanguages.contains(language) }) { m in
                 Text(m.displayName).tag(SummaryModel.local(m))
             }
-            if !appState.azureDeployments.isEmpty {
+            if !appState.cloudModels.isEmpty {
                 Divider()
-                ForEach(appState.azureDeployments) { d in
-                    Text(appState.displayName(for: .azure(d.id))).tag(SummaryModel.azure(d.id))
+                ForEach(appState.cloudModels) { m in
+                    Text(appState.displayName(for: .cloud(m.id))).tag(SummaryModel.cloud(m.id))
                 }
             }
         }
@@ -913,24 +917,24 @@ private struct SummarySettingsView: View {
     }
 }
 
-private struct AzureDeploymentRow: View {
-    let deployment: AzureDeployment
+private struct CloudModelRow: View {
+    let model: CloudModel
     let edit: () -> Void
     @Environment(AppState.self) private var appState
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.space6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(deployment.displayName).font(.headline)
-                Text("\(deployment.deployment) · \(URL(string: deployment.endpoint)?.host ?? deployment.endpoint)")
+                Text(model.displayName).font(.headline)
+                Text("\(model.deployment) · \(model.hostLabel)")
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
-                Text("Reasoning: \(deployment.reasoningEffort.displayName)")
+                Text("Reasoning: \(model.reasoningEffort.displayName)")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
             Spacer()
-            if !appState.hasAzureAPIKey(endpoint: deployment.endpoint) {
+            if !appState.hasAPIKey(for: model) {
                 Label("No key", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
                     .font(.caption)
@@ -940,15 +944,15 @@ private struct AzureDeploymentRow: View {
             }
             .controlSize(.small)
             .buttonStyle(.pressable)
-            .help("Edit this deployment")
+            .help("Edit this model")
             Button(role: .destructive) {
-                appState.deleteAzureDeployment(id: deployment.id)
+                appState.deleteCloudModel(id: model.id)
             } label: {
                 Image(systemName: "trash")
             }
             .controlSize(.small)
             .buttonStyle(.pressable)
-            .help("Remove this deployment")
+            .help("Remove this model")
         }
         .padding(.vertical, Theme.space2)
     }

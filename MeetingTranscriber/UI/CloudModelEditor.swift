@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Add/edit sheet for one Azure OpenAI deployment (Settings → Summary).
-/// Changes apply only on Save; Test sends a tiny request with the values as
-/// typed, before saving.
-struct AzureDeploymentEditor: View {
+/// Add/edit sheet for one cloud model (Settings → Summary): an Azure OpenAI
+/// deployment or a model on OpenAI, Anthropic or OpenRouter. Changes apply
+/// only on Save; Test sends a tiny request with the values as typed, before
+/// saving.
+struct CloudModelEditor: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draft: AzureDeployment
+    @State private var draft: CloudModel
     @State private var apiKey: String = ""
     @State private var testState: TestState = .idle
 
@@ -18,20 +19,22 @@ struct AzureDeploymentEditor: View {
         case failed(String)
     }
 
-    init(deployment: AzureDeployment) {
-        _draft = State(initialValue: deployment)
+    init(model: CloudModel) {
+        _draft = State(initialValue: model)
     }
 
+    private var provider: CloudProvider { draft.provider }
+
     private var isNew: Bool {
-        appState.azureDeployment(id: draft.id) == nil
+        appState.cloudModel(id: draft.id) == nil
     }
 
     private var hasStoredKey: Bool {
-        appState.hasAzureAPIKey(endpoint: draft.endpoint)
+        appState.hasAPIKey(for: draft)
     }
 
     private var endpointIsValid: Bool {
-        draft.chatCompletionsURL != nil
+        draft.chatURL != nil
     }
 
     private var canSave: Bool {
@@ -40,32 +43,43 @@ struct AzureDeploymentEditor: View {
             && (hasStoredKey || !apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
+    private var keyPrompt: String {
+        guard hasStoredKey else { return "Required" }
+        return provider == .azure ? "Saved for this resource" : "Saved for \(provider.displayName)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Endpoint", text: $draft.endpoint,
-                              prompt: Text(verbatim: "https://<resource>.openai.azure.com/"))
-                    TextField("Deployment", text: $draft.deployment,
-                              prompt: Text(verbatim: "gpt54"))
+                    Picker("Provider", selection: $draft.provider) {
+                        ForEach(CloudProvider.allCases) { p in
+                            Text(p.displayName).tag(p)
+                        }
+                    }
+                    if provider.usesCustomEndpoint {
+                        TextField("Endpoint", text: $draft.endpoint,
+                                  prompt: Text(verbatim: "https://<resource>.openai.azure.com/"))
+                    }
+                    TextField(provider.modelFieldLabel, text: $draft.deployment,
+                              prompt: Text(verbatim: provider.modelPlaceholder))
                     TextField("Display name", text: $draft.name, prompt: Text("Optional"))
-                    SecureField("API key", text: $apiKey,
-                                prompt: Text(hasStoredKey ? "Saved for this resource" : "Required"))
+                    SecureField("API key", text: $apiKey, prompt: Text(keyPrompt))
                     Picker("Reasoning effort", selection: $draft.reasoningEffort) {
-                        ForEach(AzureDeployment.ReasoningEffort.allCases) { effort in
+                        ForEach(provider.supportedEfforts) { effort in
                             Text(effort.displayName).tag(effort)
                         }
                     }
-                    if !draft.endpoint.isEmpty && !endpointIsValid {
+                    if provider.usesCustomEndpoint && !draft.endpoint.isEmpty && !endpointIsValid {
                         Label("The endpoint must be an https URL.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                             .font(.caption)
                     }
                 } header: {
-                    Text(isNew ? "Add Azure Deployment" : "Edit Azure Deployment")
+                    Text(isNew ? "Add Cloud Model" : "Edit Cloud Model")
                         .font(Theme.sectionTitleFont)
                 } footer: {
-                    Text("Endpoint and key come from the Azure portal → your resource → Keys and Endpoint; a deployment's Target URI works too. Deployment is the deployment name, not the model name. Deployments on the same resource share one key. Choose Model default for models without reasoning (e.g. gpt-4.1), which reject the setting.")
+                    Text(provider.editorHelp)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -80,7 +94,7 @@ struct AzureDeploymentEditor: View {
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    appState.saveAzureDeployment(draft, apiKey: apiKey)
+                    appState.saveCloudModel(draft, apiKey: apiKey)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -91,6 +105,13 @@ struct AzureDeploymentEditor: View {
         .frame(width: 540)
         .onChange(of: draft) { testState = .idle }
         .onChange(of: apiKey) { testState = .idle }
+        .onChange(of: draft.provider) { _, newProvider in
+            // A key typed for one provider must not be saved for another.
+            apiKey = ""
+            if !newProvider.supportedEfforts.contains(draft.reasoningEffort) {
+                draft.reasoningEffort = newProvider.defaultEffort
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,11 +137,11 @@ struct AzureDeploymentEditor: View {
 
     private func runTest() {
         testState = .running
-        let deployment = draft
+        let model = draft
         let key = apiKey
         Task {
             do {
-                let reply = try await appState.testAzureDeployment(deployment, apiKey: key)
+                let reply = try await appState.testCloudModel(model, apiKey: key)
                 testState = .passed(reply)
             } catch {
                 testState = .failed(error.localizedDescription)

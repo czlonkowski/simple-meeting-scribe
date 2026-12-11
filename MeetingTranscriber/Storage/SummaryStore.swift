@@ -1,8 +1,8 @@
 import Foundation
 
 /// Persists summarization settings (default model per language, editable system
-/// prompts, which models have been downloaded, and the registered Azure
-/// deployments) via UserDefaults.
+/// prompts, which models have been downloaded, and the registered cloud
+/// models) via UserDefaults.
 ///
 /// Cache inspection is a pragmatic heuristic — we record the "downloaded"
 /// flag when `SummarizationEngine.prefetch` finishes successfully, and the
@@ -15,7 +15,8 @@ enum SummaryStore {
     private static let systemPromptPrefix    = "Summary.SystemPrompt."     // + language raw value
     private static let downloadedIDsKey      = "Summary.DownloadedModelIDs"
     private static let userDisplayNameKey    = "Summary.UserDisplayName"
-    private static let azureDeploymentsKey   = "Summary.AzureDeployments"
+    /// Historic name: holds every cloud model, not only Azure ones.
+    private static let cloudModelsKey        = "Summary.AzureDeployments"
 
     // MARK: - Defaults
 
@@ -37,7 +38,7 @@ enum SummaryStore {
     // MARK: - Load
 
     /// The saved default, or the built-in local one when nothing is saved or
-    /// the saved Azure deployment no longer exists.
+    /// the saved cloud model no longer exists.
     static func loadDefaultModel(for language: TranscriptionLanguage) -> SummaryModel {
         let key = defaultModelPrefix + language.rawValue
         if let raw = UserDefaults.standard.string(forKey: key),
@@ -45,18 +46,28 @@ enum SummaryStore {
             switch model {
             case .local:
                 return model
-            case .azure(let id) where loadAzureDeployments().contains(where: { $0.id == id }):
+            case .cloud(let id) where loadCloudModels().contains(where: { $0.id == id }):
                 return model
-            case .azure:
+            case .cloud:
                 break
             }
         }
         return .local(defaultModel(for: language))
     }
 
-    static func loadAzureDeployments() -> [AzureDeployment] {
-        guard let data = UserDefaults.standard.data(forKey: azureDeploymentsKey) else { return [] }
-        return (try? JSONDecoder().decode([AzureDeployment].self, from: data)) ?? []
+    /// Entries that fail to decode (e.g. a provider from a newer build) are
+    /// skipped, not the whole list.
+    static func loadCloudModels() -> [CloudModel] {
+        guard let data = UserDefaults.standard.data(forKey: cloudModelsKey) else { return [] }
+        return decodeCloudModels(data)
+    }
+
+    static func decodeCloudModels(_ data: Data) -> [CloudModel] {
+        struct Lossy: Decodable {
+            let model: CloudModel?
+            init(from decoder: Decoder) throws { model = try? CloudModel(from: decoder) }
+        }
+        return ((try? JSONDecoder().decode([Lossy].self, from: data)) ?? []).compactMap(\.model)
     }
 
     static func loadSystemPrompt(for language: TranscriptionLanguage) -> String {
@@ -86,9 +97,9 @@ enum SummaryStore {
         UserDefaults.standard.set(Array(ids), forKey: downloadedIDsKey)
     }
 
-    static func saveAzureDeployments(_ deployments: [AzureDeployment]) {
-        guard let data = try? JSONEncoder().encode(deployments) else { return }
-        UserDefaults.standard.set(data, forKey: azureDeploymentsKey)
+    static func saveCloudModels(_ models: [CloudModel]) {
+        guard let data = try? JSONEncoder().encode(models) else { return }
+        UserDefaults.standard.set(data, forKey: cloudModelsKey)
     }
 
     private static let autoSummarizeKey = "Summary.AutoSummarize"

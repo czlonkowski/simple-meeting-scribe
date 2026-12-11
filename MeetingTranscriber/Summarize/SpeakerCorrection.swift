@@ -23,7 +23,7 @@ enum SpeakerCorrection {
     /// Read-only lines shown before and after each window, so a turn crossing
     /// a window edge keeps its context.
     static let contextSeconds: Double = 4 * 60
-    /// Windows sent to Azure at the same time.
+    /// Windows sent to the cloud model at the same time.
     static let maxConcurrentRequests = 3
     /// Reasoning models spend most of this on thinking; 8 000 was too little
     /// for gpt-6.1-sol on one 15-minute window.
@@ -62,7 +62,7 @@ enum SpeakerCorrection {
     /// changed anything (85.9%); from `low` up it reached 89.5–90.2%. Use the
     /// deployment's setting when it is at least `medium`; `modelDefault`
     /// stays unsent for models that reject the field.
-    static func reasoningEffort(for configured: AzureDeployment.ReasoningEffort) -> AzureDeployment.ReasoningEffort {
+    static func reasoningEffort(for configured: ReasoningEffort) -> ReasoningEffort {
         switch configured {
         case .none, .low: .medium
         case .modelDefault, .medium, .high: configured
@@ -199,15 +199,15 @@ enum SpeakerCorrection {
         let totalWindows: Int
     }
 
-    /// Runs every window against Azure. A failed window is logged and left
+    /// Runs every window against the cloud model. A failed window is logged and left
     /// as diarized; cancellation propagates.
     static func run(doc: TranscriptDocument,
-                    client: AzureOpenAIClient) async throws -> Outcome {
+                    client: any CloudChatClient) async throws -> Outcome {
         let segments = doc.segments
         let locked = lockedSpeakerIDs(for: doc)
         let speakerIDs = Set(doc.speakers.map(\.id))
         let windows = windows(for: segments)
-        let effort = reasoningEffort(for: client.deployment.reasoningEffort)
+        let effort = reasoningEffort(for: client.model.reasoningEffort)
 
         var reassigned: [Int: Int] = [:]
         var succeeded = 0

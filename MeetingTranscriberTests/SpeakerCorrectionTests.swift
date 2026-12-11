@@ -123,12 +123,12 @@ final class SpeakerCorrectionTests: XCTestCase {
     }
 }
 
-final class AzureReasoningOverrideTests: XCTestCase {
+final class CloudReasoningOverrideTests: XCTestCase {
 
     func testRequestBodyUsesTheOverrideWhenGiven() throws {
-        let d = AzureDeployment(endpoint: "https://res.openai.azure.com/", deployment: "gpt6luna",
+        let d = CloudModel(endpoint: "https://res.openai.azure.com/", deployment: "gpt6luna",
                                 reasoningEffort: .none)
-        let data = try AzureOpenAIClient.requestBody(deployment: d, prompt: "P", instructions: "S",
+        let data = try OpenAICompatibleClient.requestBody(model: d, prompt: "P", instructions: "S",
                                                      maxCompletionTokens: 100, reasoningEffort: .medium)
         let json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         XCTAssertEqual(json["reasoning_effort"] as? String, "medium")

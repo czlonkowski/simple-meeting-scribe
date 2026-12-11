@@ -281,7 +281,7 @@ final class AppState {
     }
 
     /// A summary that would start a multi-GB model download is left to the
-    /// user; Azure models and downloaded local ones run unattended.
+    /// user; cloud models and downloaded local ones run unattended.
     private func canAutoSummarize(_ doc: TranscriptDocument) -> Bool {
         let model = doc.summaryModelOverride ?? defaultSummaryModel(for: doc.language)
         if case .local(let local) = model, !downloadedModelIDs.contains(local.repoID) {
@@ -388,7 +388,7 @@ final class AppState {
     // MARK: – Summarization settings (persisted via SummaryStore)
     var defaultModelEnglish: SummaryModel  = SummaryStore.loadDefaultModel(for: .english)
     var defaultModelPolish:  SummaryModel  = SummaryStore.loadDefaultModel(for: .polish)
-    var azureDeployments: [AzureDeployment] = SummaryStore.loadAzureDeployments()
+    var cloudModels: [CloudModel]          = SummaryStore.loadCloudModels()
     var systemPromptEnglish: String        = SummaryStore.loadSystemPrompt(for: .english)
     var systemPromptPolish:  String        = SummaryStore.loadSystemPrompt(for: .polish)
     var downloadedModelIDs:  Set<String>   = SummaryStore.loadDownloadedIDs()
@@ -419,7 +419,7 @@ final class AppState {
     func displayName(for model: SummaryModel) -> String {
         switch model {
         case .local(let local): local.displayName
-        case .azure(let id):    azureDeployment(id: id).map { "\($0.displayName) (Azure)" } ?? "Removed Azure deployment"
+        case .cloud(let id):    cloudModel(id: id).map { "\($0.displayName) (\($0.provider.displayName))" } ?? "Removed cloud model"
         }
     }
 
@@ -427,7 +427,7 @@ final class AppState {
     func shortName(for model: SummaryModel) -> String {
         switch model {
         case .local(let local): local.shortName
-        case .azure(let id):    azureDeployment(id: id)?.displayName ?? "Removed Azure deployment"
+        case .cloud(let id):    cloudModel(id: id)?.displayName ?? "Removed cloud model"
         }
     }
 
@@ -449,79 +449,86 @@ final class AppState {
         SummaryStore.saveSystemPrompt(text, for: language)
     }
 
-    // MARK: – Azure deployments (persisted via SummaryStore + Keychain)
+    // MARK: – Cloud models (persisted via SummaryStore + Keychain)
 
-    func azureDeployment(id: UUID) -> AzureDeployment? {
-        azureDeployments.first { $0.id == id }
+    func cloudModel(id: UUID) -> CloudModel? {
+        cloudModels.first { $0.id == id }
     }
 
-    /// Whether a key is stored for the Azure resource `endpoint` points at.
-    func hasAzureAPIKey(endpoint: String) -> Bool {
-        guard let resource = AzureDeployment.resourceKey(endpoint: endpoint) else { return false }
-        return AzureOpenAIKeyStore.loadAPIKey(resource: resource) != nil
+    /// Whether a key is stored for the account `model` would use: its Azure
+    /// resource, or its provider.
+    func hasAPIKey(for model: CloudModel) -> Bool {
+        guard let account = model.keyAccount else { return false }
+        return CloudAPIKeyStore.loadAPIKey(account: account) != nil
     }
 
-    /// Add or update a deployment. A non-empty `apiKey` becomes the key of the
-    /// deployment's resource; an empty one keeps the stored key.
-    func saveAzureDeployment(_ deployment: AzureDeployment, apiKey: String) {
-        var cleaned = deployment
-        cleaned.name = deployment.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        cleaned.endpoint = deployment.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        cleaned.deployment = deployment.deployment.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let previousResource = azureDeployment(id: cleaned.id)?.resourceKey
-        if let idx = azureDeployments.firstIndex(where: { $0.id == cleaned.id }) {
-            azureDeployments[idx] = cleaned
-        } else {
-            azureDeployments.append(cleaned)
+    /// Add or update a cloud model. A non-empty `apiKey` becomes the key of
+    /// the model's account (Azure resource or provider), shared by every
+    /// model on it; an empty one keeps the stored key.
+    func saveCloudModel(_ model: CloudModel, apiKey: String) {
+        var cleaned = model
+        cleaned.name = model.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleaned.endpoint = model.provider.usesCustomEndpoint
+            ? model.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            : ""
+        cleaned.deployment = model.deployment.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleaned.provider.supportedEfforts.contains(cleaned.reasoningEffort) {
+            cleaned.reasoningEffort = cleaned.provider.defaultEffort
         }
-        SummaryStore.saveAzureDeployments(azureDeployments)
+
+        let previousAccount = cloudModel(id: cleaned.id)?.keyAccount
+        if let idx = cloudModels.firstIndex(where: { $0.id == cleaned.id }) {
+            cloudModels[idx] = cleaned
+        } else {
+            cloudModels.append(cleaned)
+        }
+        SummaryStore.saveCloudModels(cloudModels)
 
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !key.isEmpty, let resource = cleaned.resourceKey {
-            AzureOpenAIKeyStore.saveAPIKey(key, resource: resource)
+        if !key.isEmpty, let account = cleaned.keyAccount {
+            CloudAPIKeyStore.saveAPIKey(key, account: account)
         }
-        if let previousResource { deleteAzureKeyIfUnused(previousResource) }
+        if let previousAccount { deleteKeyIfUnused(previousAccount) }
     }
 
-    /// Remove a deployment. Settings defaults that used it fall back to the
+    /// Remove a cloud model. Settings defaults that used it fall back to the
     /// built-in local model; meetings that picked it ask for another model
-    /// when summarized, so their transcript never goes to a resource the user
-    /// didn't choose. The resource key is deleted once no deployment uses it.
-    func deleteAzureDeployment(id: UUID) {
-        guard let idx = azureDeployments.firstIndex(where: { $0.id == id }) else { return }
-        let removed = azureDeployments.remove(at: idx)
-        SummaryStore.saveAzureDeployments(azureDeployments)
+    /// when summarized, so their transcript never goes to a service the user
+    /// didn't choose. The key is deleted once no model uses it.
+    func deleteCloudModel(id: UUID) {
+        guard let idx = cloudModels.firstIndex(where: { $0.id == id }) else { return }
+        let removed = cloudModels.remove(at: idx)
+        SummaryStore.saveCloudModels(cloudModels)
         for language in TranscriptionLanguage.allCases
-        where defaultSummaryModel(for: language) == .azure(id) {
+        where defaultSummaryModel(for: language) == .cloud(id) {
             setDefaultModel(.local(SummaryStore.defaultModel(for: language)), for: language)
         }
-        if let resource = removed.resourceKey { deleteAzureKeyIfUnused(resource) }
+        if let account = removed.keyAccount { deleteKeyIfUnused(account) }
     }
 
-    private func deleteAzureKeyIfUnused(_ resource: String) {
-        guard !azureDeployments.contains(where: { $0.resourceKey == resource }) else { return }
-        AzureOpenAIKeyStore.saveAPIKey("", resource: resource)
+    private func deleteKeyIfUnused(_ account: String) {
+        guard !cloudModels.contains(where: { $0.keyAccount == account }) else { return }
+        CloudAPIKeyStore.saveAPIKey("", account: account)
     }
 
     /// Send a tiny request with the editor's current values. An empty
-    /// `apiKey` uses the key stored for the endpoint's resource.
-    func testAzureDeployment(_ deployment: AzureDeployment, apiKey: String) async throws -> String {
+    /// `apiKey` uses the stored key of the model's account.
+    func testCloudModel(_ model: CloudModel, apiKey: String) async throws -> String {
         let typed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = typed.isEmpty
-            ? deployment.resourceKey.flatMap { AzureOpenAIKeyStore.loadAPIKey(resource: $0) } ?? ""
+            ? model.keyAccount.flatMap { CloudAPIKeyStore.loadAPIKey(account: $0) } ?? ""
             : typed
-        return try await AzureOpenAIClient(deployment: deployment, apiKey: key).test()
+        return try await CloudClients.make(model: model, apiKey: key).test()
     }
 
-    /// The Azure client for a deployment, or the error explaining why it
-    /// can't be used.
-    private func azureClient(for id: UUID) throws -> AzureOpenAIClient {
-        guard let deployment = azureDeployment(id: id) else {
-            throw AzureOpenAIClient.AzureOpenAIError.deploymentRemoved
+    /// The client for a cloud model, or the error explaining why it can't be
+    /// used.
+    private func cloudClient(for id: UUID) throws -> any CloudChatClient {
+        guard let model = cloudModel(id: id) else {
+            throw CloudClientError.modelRemoved
         }
-        let key = deployment.resourceKey.flatMap { AzureOpenAIKeyStore.loadAPIKey(resource: $0) } ?? ""
-        return try AzureOpenAIClient(deployment: deployment, apiKey: key)
+        let key = model.keyAccount.flatMap { CloudAPIKeyStore.loadAPIKey(account: $0) } ?? ""
+        return try CloudClients.make(model: model, apiKey: key)
     }
 
     // MARK: – Summarization runtime state
@@ -536,13 +543,13 @@ final class AppState {
     /// Where one summary run's passes go, resolved before the run starts.
     private enum SummaryBackend: Sendable {
         case local(LanguageModel)
-        case azure(AzureOpenAIClient)
+        case cloud(any CloudChatClient)
 
         /// Recorded as the summary's model on the transcript.
         var shortName: String {
             switch self {
             case .local(let model):  model.shortName
-            case .azure(let client): client.deployment.shortName
+            case .cloud(let client): client.model.shortName
             }
         }
     }
@@ -683,9 +690,9 @@ final class AppState {
         switch resolvedModel {
         case .local(let local):
             backend = .local(local)
-        case .azure(let id):
+        case .cloud(let id):
             do {
-                backend = .azure(try azureClient(for: id))
+                backend = .cloud(try cloudClient(for: id))
             } catch {
                 // Surface in the summary card; the existing summary stays.
                 summarizingTranscriptID = transcriptID
@@ -712,7 +719,7 @@ final class AppState {
             // Keep the resident model for this run; re-armed when it ends.
             cancelIdleUnload()
             summarizationStage = .loadingModel(fraction: 0)
-        case .azure:
+        case .cloud:
             summarizationStage = .identifyingSpeakers
         }
 
@@ -731,7 +738,7 @@ final class AppState {
                         temperature: pass.localTemperature,
                         disableThinking: local.usesThinkingMode
                     )
-                case .azure(let client):
+                case .cloud(let client):
                     client.stream(
                         prompt: prompt,
                         instructions: systemPrompt,
@@ -776,12 +783,12 @@ final class AppState {
                 }
 
                 // 0) Move lines the diarizer filed under the wrong speaker.
-                //    Azure only, and once per transcript: a regenerated
+                //    Cloud models only, and once per transcript: a regenerated
                 //    summary must not re-correct corrected speakers.
                 var workingDoc = doc
                 var currentFeed = initialFeed
                 if inferSpeakerNames,
-                   case .azure(let client) = backend,
+                   case .cloud(let client) = backend,
                    doc.speakersCorrectedAt == nil,
                    SpeakerCorrection.isApplicable(to: doc) {
                     let outcome = try await SpeakerCorrection.run(doc: doc, client: client)

@@ -148,13 +148,13 @@ struct SetupAssistantView: View {
                   "Optional. Transcripts work without them.")
             Picker("", selection: $summaryInCloud) {
                 Text("On this Mac with Gemma 4 12B (~7 GB, 32 GB RAM recommended)").tag(false)
-                Text("With my Azure OpenAI deployment").tag(true)
+                Text("With a cloud model (Azure OpenAI, OpenAI, Anthropic or OpenRouter)").tag(true)
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()
 
             if summaryInCloud {
-                Text("Add the deployment in Settings › Summary after setup, then pick it as the default model there.")
+                Text("Add the model in Settings › Summary after setup, then pick it as the default model there.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -238,7 +238,7 @@ struct SetupAssistantView: View {
         } else if appState.selectedModel == .parakeetV3 {
             localModel = .parakeetV3
         }
-        if case .azure = appState.defaultSummaryModel(for: language) { summaryInCloud = true }
+        if appState.defaultSummaryModel(for: language).isCloud { summaryInCloud = true }
     }
 
     private func go(_ delta: Int) {
