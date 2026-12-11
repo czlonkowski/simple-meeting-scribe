@@ -86,7 +86,45 @@ enum AudioMixdown {
         }
     }
 
-    /// Loads a 16 kHz mono WAV (our own stem format) as float samples.
+    /// A WAV for `url`: the file itself when it already is one, otherwise a
+    /// temporary decoded copy (a stem compressed to `.m4a` after its first
+    /// transcription). `isTemporary` tells the caller to remove it when done.
+    static func wavForProcessing(_ url: URL) throws -> (url: URL, isTemporary: Bool) {
+        if url.pathExtension.lowercased() == "wav" { return (url, false) }
+        let input = try AVAudioFile(forReading: url)
+        let format = input.processingFormat
+        let outURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("decoded_\(UUID().uuidString).wav")
+        do {
+            let output = try AVAudioFile(forWriting: outURL, settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ], commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+            let chunk: AVAudioFrameCount = 65_536
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else {
+                throw NSError(domain: "AudioMixdown", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "buffer alloc failed"])
+            }
+            while input.framePosition < input.length {
+                try input.read(into: buffer, frameCount: chunk)
+                if buffer.frameLength == 0 { break }
+                try output.write(from: buffer)
+            }
+            output.close()
+        } catch {
+            try? FileManager.default.removeItem(at: outURL)
+            throw error
+        }
+        return (outURL, true)
+    }
+
+    /// Loads a 16 kHz mono stem (our own format, WAV or the compressed M4A)
+    /// as float samples.
     static func loadSamples(from url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let capacity = AVAudioFrameCount(file.length)

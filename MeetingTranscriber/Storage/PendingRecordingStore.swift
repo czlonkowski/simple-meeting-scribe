@@ -89,7 +89,14 @@ enum PendingRecordingStore {
     static func referencedVoiceFiles(in docs: [TranscriptDocument]) -> Set<String> {
         var names = Set<String>()
         for doc in docs {
-            if let audio = doc.audioFileName { names.insert(audio) }
+            if let audio = doc.audioFileName {
+                names.insert(audio)
+                // A compressed transcript still owns a WAV left behind by an
+                // interrupted compression; it must not resurface as pending.
+                if (audio as NSString).pathExtension.lowercased() == "m4a" {
+                    names.insert((audio as NSString).deletingPathExtension + ".wav")
+                }
+            }
             names.insert("\(doc.id)\(voiceSuffix)")
         }
         return names

@@ -183,7 +183,7 @@ struct TranscriptDocument: Codable, Identifiable, Hashable, Sendable {
     var tags: [String] = []       // catalog tag names assigned to this recording
     var speakers: [SpeakerLabel]
     var segments: [TranscriptSegment]
-    let audioFileName: String?    // basename of wav in the same dir
+    var audioFileName: String?    // basename of the voice stem (.wav, or .m4a once compressed) in recordings/
     // Screen recording (optional — only set when the meeting window was
     // captured). Video lives next to the audio stems in recordings/.
     var videoFileName: String? = nil      // basename of <base>.video.mp4

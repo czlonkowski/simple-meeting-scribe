@@ -38,6 +38,11 @@ struct MeetingTranscriberApp: App {
                     state.importPanelRequested.toggle()
                 }
                 .keyboardShortcut("o", modifiers: .command)
+                Divider()
+                Button("Delete Recordings of Transcribed Meetings…") {
+                    RecordingCleanupPrompt.run(state: state)
+                }
+                .disabled(state.recordingState.isBusy)
             }
             CommandGroup(after: .toolbar) {
                 Button(state.isMicMuted ? "Unmute Microphone" : "Mute Microphone") {

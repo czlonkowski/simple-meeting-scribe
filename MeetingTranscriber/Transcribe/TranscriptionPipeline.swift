@@ -10,8 +10,8 @@ final class TranscriptionPipeline {
     private let scribe = ScribeEngine()
     private let parakeet = ParakeetEngine()
 
-    func run(voiceURL: URL,
-             systemURL: URL?,
+    func run(voiceURL storedVoiceURL: URL,
+             systemURL storedSystemURL: URL?,
              duration: TimeInterval,
              language: TranscriptionLanguage,
              model: WhisperModel,
@@ -22,6 +22,24 @@ final class TranscriptionPipeline {
              wordReplacements: [WordReplacement],
              phraseHints: [String],
              progress: @escaping (Double, String) -> Void) async throws -> TranscriptDocument {
+
+        // Engines and uploads expect WAV; a stem compressed to M4A after an
+        // earlier transcription is decoded to a temporary WAV first.
+        let voiceInput = try AudioMixdown.wavForProcessing(storedVoiceURL)
+        let systemInput: (url: URL, isTemporary: Bool)?
+        do {
+            systemInput = try storedSystemURL.map { try AudioMixdown.wavForProcessing($0) }
+        } catch {
+            if voiceInput.isTemporary { try? FileManager.default.removeItem(at: voiceInput.url) }
+            throw error
+        }
+        defer {
+            for input in [voiceInput, systemInput].compactMap({ $0 }) where input.isTemporary {
+                try? FileManager.default.removeItem(at: input.url)
+            }
+        }
+        let voiceURL = voiceInput.url
+        let systemURL = systemInput?.url
 
         Log.pipeline.notice("starting voice=\(voiceURL.lastPathComponent, privacy: .public) system=\(systemURL?.lastPathComponent ?? "-", privacy: .public) duration=\(Int(duration), privacy: .public)s")
 
@@ -220,7 +238,7 @@ final class TranscriptionPipeline {
 
         progress(0.98, "Saving")
         let id = Self.makeID()
-        let title = meeting?.title ?? (importedFileName ?? Self.fallbackTitle(from: voiceURL))
+        let title = meeting?.title ?? (importedFileName ?? Self.fallbackTitle(from: storedVoiceURL))
 
         return TranscriptDocument(
             id: id,
@@ -233,7 +251,7 @@ final class TranscriptionPipeline {
             sourceKind: sourceKind,
             speakers: merged.speakers,
             segments: merged.segments,
-            audioFileName: voiceURL.lastPathComponent
+            audioFileName: storedVoiceURL.lastPathComponent
         )
     }
 

@@ -115,12 +115,17 @@ never during a recording. Maintainers: see [the release guide](docs/releases.md)
 ## Files on disk
 
 - `~/Documents/MeetingTranscripts/` — transcripts (`.md` + `.json`) and `tags.json`.
-- `~/Documents/MeetingTranscripts/recordings/` — the paired `.voice.wav` and
-  `.system.wav` files (and video, if recorded) for each session.
+- `~/Documents/MeetingTranscripts/recordings/` — the paired `.voice` (mic) and
+  `.system` (other apps) audio files, plus video if recorded, for each session.
+  They are recorded as WAV and re-encoded to AAC `.m4a` (about 1/13 of the size)
+  once transcription succeeds; recordings that failed to transcribe stay WAV.
 - `~/Documents/huggingface/models/` — downloaded summary models.
 - Whisper models live in WhisperKit's own cache.
 
 Deleting a transcript from the sidebar (right-click → Delete) removes its files.
+**Delete Recordings of Transcribed Meetings…** in the app menu frees space by
+removing the audio and video of every transcribed meeting at once; transcripts,
+summaries and untranscribed recordings stay.
 
 ## Build from source
 

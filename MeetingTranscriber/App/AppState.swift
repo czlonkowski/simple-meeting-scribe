@@ -1779,6 +1779,8 @@ final class AppState {
             selectedTranscriptID = docToSave.id
             processingJobs.removeAll { $0.id == jobID }
             enqueueAutoFollowUp(for: docToSave.id)
+            let savedID = docToSave.id
+            Task { await self.compressRecording(documentID: savedID) }
         } catch {
             // Cloud-engine errors already carry actionable, self-contained
             // messages; prefixing them with "Transcription failed:" reads doubly framed.
@@ -1960,6 +1962,77 @@ final class AppState {
         if selectedTranscriptID == id {
             selectedTranscriptID = nil
         }
+    }
+
+    // MARK: – Recording files on disk
+
+    /// Swap a transcribed recording's WAV stems for AAC copies. Runs after a
+    /// successful transcription; any failure leaves the WAVs in use.
+    func compressRecording(documentID: String) async {
+        guard let doc = transcripts.first(where: { $0.id == documentID }),
+              let voiceName = doc.audioFileName,
+              RecordingCompressor.compressedName(for: voiceName) != nil else { return }
+        let dir = TranscriptStore.shared.recordingsDir
+        let result: RecordingCompressor.Result?
+        do {
+            result = try await Task.detached(priority: .utility) {
+                try RecordingCompressor.compress(voiceFileName: voiceName, in: dir)
+            }.value
+        } catch {
+            Log.recorder.error("compressing \(voiceName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard let result else { return }
+        // Commit only if nothing changed meanwhile: the transcript still
+        // points at the same WAV, the WAV is still there (not deleted), and
+        // no re-transcription is about to read it.
+        guard let idx = transcripts.firstIndex(where: { $0.id == documentID }),
+              transcripts[idx].audioFileName == voiceName,
+              FileManager.default.fileExists(atPath: dir.appendingPathComponent(voiceName).path),
+              !processingJobs.contains(where: { $0.replacingDocumentID == documentID }) else {
+            result.discard()
+            return
+        }
+        transcripts[idx].audioFileName = result.voiceFileName
+        do {
+            try TranscriptStore.shared.save(transcripts[idx], audioSource: nil)
+        } catch {
+            transcripts[idx].audioFileName = voiceName
+            result.discard()
+            Log.recorder.error("saving compressed \(voiceName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        result.removeOriginals()
+        Log.recorder.notice("compressed \(voiceName, privacy: .public) to \(result.voiceFileName, privacy: .public)")
+    }
+
+    /// Audio and video files of every transcribed recording, skipping any
+    /// a queued or running re-transcription still needs.
+    func transcribedRecordingFiles() -> [URL] {
+        let busy = Set(processingJobs.compactMap(\.replacingDocumentID))
+        let dir = TranscriptStore.shared.recordingsDir
+        return transcripts
+            .filter { !busy.contains($0.id) }
+            .flatMap { TranscriptStore.recordingFiles(for: $0, in: dir) }
+    }
+
+    /// Bumped when recordings of existing transcripts are removed from disk,
+    /// so an open transcript drops its now-missing player.
+    private(set) var recordingFilesRevision = 0
+
+    /// Permanently delete the recordings of every transcribed meeting. The
+    /// transcripts, summaries and untranscribed recordings stay.
+    func deleteTranscribedRecordings() async {
+        let files = transcribedRecordingFiles()
+        let failed = await Task.detached(priority: .userInitiated) {
+            files.filter { (try? FileManager.default.removeItem(at: $0)) == nil }
+        }.value
+        recordingFilesRevision += 1
+        Log.recorder.notice("deleted \(files.count - failed.count, privacy: .public) recording file(s) of transcribed meetings")
+        if !failed.isEmpty {
+            lastError = "Could not delete \(failed.count) recording file(s)."
+        }
+        await refreshPendingRecordings()
     }
 
     // MARK: – Transcript edits

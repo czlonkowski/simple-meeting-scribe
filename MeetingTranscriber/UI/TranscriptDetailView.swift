@@ -59,6 +59,10 @@ struct TranscriptDetailView: View {
                     inferSpeakerNamesThisRun = doc.speakers.contains { Self.hasDefaultRemoteName($0.name) }
                 }
                 .onDisappear { audioPlayer.unload() }
+                .onChange(of: appState.recordingFilesRevision) {
+                    audioPlayer.unload()
+                    loadAudioIfAvailable(for: doc)
+                }
         } else {
             ContentUnavailableView(
                 "Transcript not found",
