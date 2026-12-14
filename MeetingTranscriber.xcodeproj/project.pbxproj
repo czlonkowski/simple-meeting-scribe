@@ -125,6 +125,7 @@
 		C75550865153434635D44405 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5861A952DB8166D0C30E7D34 /* Assets.xcassets */; };
 		CD734B754C0783054DCF0E3F /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 293C7021B9086A3D9C1B53C9 /* MCP */; };
 		CEA6860D265CC772C9A30FF9 /* LiveAudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D16ED59FF5E0CE6DA8B3109 /* LiveAudioTap.swift */; };
+		CF22A02B87D8F4DC263BF0A4 /* EmptyCallFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4D1338B5E53C9F50396B3C /* EmptyCallFilterTests.swift */; };
 		D062A5FAF7FFEB9788639321 /* WebhookClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF29BD36582C024FEBD6A3D /* WebhookClientTests.swift */; };
 		D7380D9762289D46E35DAECB /* WhisperEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22DD73103EF9029FE0045631 /* WhisperEngine.swift */; };
 		DAAD5A659C6264C995FEB54D /* CalendarEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD89FE66EC194224D56D0DF /* CalendarEvent.swift */; };
@@ -134,6 +135,7 @@
 		E8CEC72D186DCB1C84697127 /* WebhookSendButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA45DA3EE543EB4ADAB8AF1 /* WebhookSendButton.swift */; };
 		E997B1766C973B8DF7C3AAD9 /* CloudProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB87A4E39E23D061451CB3F /* CloudProvider.swift */; };
 		E9B14A3E38D676F994C77C6C /* MCPToolsReadOnlyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E616140A9EECEA941ABE8CF /* MCPToolsReadOnlyTests.swift */; };
+		ECC0A383A548FE059B313A87 /* EmptyCallFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736ABEFAE7CECA10742546EB /* EmptyCallFilter.swift */; };
 		EFD9FB227D6535568B43C43B /* PendingRecordingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CD0EAED7F897B0D9B7F4C6 /* PendingRecordingStoreTests.swift */; };
 		F225376BF7B77FCC67E83A25 /* PhoneCallLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5054C55693C0ABB19DB7015E /* PhoneCallLookup.swift */; };
 		F2B91F23BC34499C84F3DB78 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D29F0AD58655A7C4E5F3E987 /* AppState.swift */; };
@@ -199,6 +201,7 @@
 		4521EC36BE99F9A454484BD5 /* LiveTranscriptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTranscriptTests.swift; sourceTree = "<group>"; };
 		48B9C8A0387E7A87C2517C2A /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		4C2C969565FB5B3E017B55F7 /* ParakeetSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParakeetSegmenter.swift; sourceTree = "<group>"; };
+		4C4D1338B5E53C9F50396B3C /* EmptyCallFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyCallFilterTests.swift; sourceTree = "<group>"; };
 		4C603C6C0CA3E5F2925084A6 /* MediaImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaImporter.swift; sourceTree = "<group>"; };
 		4C8EC857B37E331A28918974 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicClient.swift; sourceTree = "<group>"; };
 		4D16ED59FF5E0CE6DA8B3109 /* LiveAudioTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioTap.swift; sourceTree = "<group>"; };
@@ -225,6 +228,7 @@
 		6C91D3980F74A12D8DE11D0B /* FluidAudioLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluidAudioLiveTests.swift; sourceTree = "<group>"; };
 		6D00BD970D9416913B3B66D7 /* CloudChatClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudChatClient.swift; sourceTree = "<group>"; };
 		6E7D72670736FDE797DA7828 /* NoRedirects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoRedirects.swift; sourceTree = "<group>"; };
+		736ABEFAE7CECA10742546EB /* EmptyCallFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyCallFilter.swift; sourceTree = "<group>"; };
 		747B97F80070E768617576E9 /* MCPTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPTools.swift; sourceTree = "<group>"; };
 		7553778A8A8B77A6E443E32C /* TagStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagStore.swift; sourceTree = "<group>"; };
 		786FFF93E02176FD8FE629D7 /* SummarizationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummarizationEngine.swift; sourceTree = "<group>"; };
@@ -426,6 +430,7 @@
 				394A08F5C88C685777EC9230 /* AzureLiveStreamTests.swift */,
 				7AA74B293F2A5E62A43E7C0F /* CallActivityTrackerTests.swift */,
 				22CA38F4974170EE5C9EEEC0 /* CloudSummarizationTests.swift */,
+				4C4D1338B5E53C9F50396B3C /* EmptyCallFilterTests.swift */,
 				6C91D3980F74A12D8DE11D0B /* FluidAudioLiveTests.swift */,
 				A39D219D6996CF506738CD6C /* InputDevicePreferenceTests.swift */,
 				D9C98B53E13319F5C5271D0B /* InputDeviceSelectionTests.swift */,
@@ -469,6 +474,7 @@
 				F105B4670016A20D4E3C3232 /* AudioMixdown.swift */,
 				C76C528F544BCEC5FB114973 /* AzureLiveStream.swift */,
 				8736328A617B6DE411A50A01 /* DiarizationEngine.swift */,
+				736ABEFAE7CECA10742546EB /* EmptyCallFilter.swift */,
 				951BE3AAAB743F45970EF793 /* LiveTranscriber.swift */,
 				28418CE4CF8D9BE84F010DD7 /* MAISegmenter.swift */,
 				5BBFADA68838C24760DEA6F9 /* MAITranscribeEngine.swift */,
@@ -679,6 +685,7 @@
 				28A54AB4095E160E66C9E723 /* AzureLiveStreamTests.swift in Sources */,
 				340389F84DD5A415D748FEEA /* CallActivityTrackerTests.swift in Sources */,
 				5722E3D12B5AC90E87AF8BE2 /* CloudSummarizationTests.swift in Sources */,
+				CF22A02B87D8F4DC263BF0A4 /* EmptyCallFilterTests.swift in Sources */,
 				75EDFEA44D8A248326FB54A5 /* FluidAudioLiveTests.swift in Sources */,
 				16CD758D6B62BC4B5B9B8D91 /* InputDevicePreferenceTests.swift in Sources */,
 				B64A18F0B3F1892DBC8834FC /* InputDeviceSelectionTests.swift in Sources */,
@@ -736,6 +743,7 @@
 				E997B1766C973B8DF7C3AAD9 /* CloudProvider.swift in Sources */,
 				C5986FA66B79453646B53B7D /* DiarizationEngine.swift in Sources */,
 				507944D8E868E78874A1D649 /* DictionaryStore.swift in Sources */,
+				ECC0A383A548FE059B313A87 /* EmptyCallFilter.swift in Sources */,
 				2CEEF2595E69E677AEF89E33 /* ImportFileSheet.swift in Sources */,
 				7C2C912AEFC7627E0D6D3834 /* InputDeviceSelection.swift in Sources */,
 				B28D461C3DB6F568006041D9 /* KeychainHelper.swift in Sources */,

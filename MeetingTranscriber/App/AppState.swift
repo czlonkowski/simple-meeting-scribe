@@ -1749,6 +1749,18 @@ final class AppState {
                                                                                         replacements: wordReplacements),
                                                   progress: progress)
 
+            // A call that rang or dropped without a conversation: no
+            // transcript, no audio left behind.
+            if let newRecordingVoiceURL, let meeting,
+               EmptyCallFilter.isEmpty(isCall: meeting.isCall, duration: duration,
+                                       segments: freshDoc.segments) {
+                discardEmptyCall(meeting: meeting, duration: duration,
+                                 words: EmptyCallFilter.wordCount(freshDoc.segments),
+                                 files: [newRecordingVoiceURL, systemURL, videoURL].compactMap { $0 })
+                processingJobs.removeAll { $0.id == jobID }
+                return
+            }
+
             // For re-transcription, preserve the existing document's identity
             // (id, title, date, audio filename, source) and overlay the fresh
             // transcription output (new model, segments, speakers, duration).
@@ -1805,6 +1817,20 @@ final class AppState {
                 await refreshPendingRecordings()
             }
         }
+    }
+
+    /// Delete the stems, video and sidecar of a call recording that held no
+    /// conversation, and say so in place of the call's "Transcribing…" banner.
+    private func discardEmptyCall(meeting: DetectedMeeting, duration: TimeInterval,
+                                  words: Int, files: [URL]) {
+        Log.pipeline.notice("discarding \(meeting.platform, privacy: .public) call without a conversation: \(Int(duration), privacy: .public)s, \(words, privacy: .public) words")
+        if let voiceURL = files.first {
+            PendingRecordingStore.deleteSidecar(forVoiceURL: voiceURL)
+        }
+        for file in files {
+            try? FileManager.default.removeItem(at: file)
+        }
+        LongRecordingNotifier.shared.postEmptyCallDiscardedNotice(callName: meeting.title)
     }
 
     // MARK: – Pending (untranscribed) recordings

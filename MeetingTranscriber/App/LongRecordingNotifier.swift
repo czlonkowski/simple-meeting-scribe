@@ -126,6 +126,19 @@ final class LongRecordingNotifier: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
 
+    /// The call held no conversation (it rang unanswered or dropped at once),
+    /// so its recording was deleted instead of transcribed.
+    func postEmptyCallDiscardedNotice(callName: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "\(callName) skipped"
+        content.body = "Nobody spoke on this call, so the recording was deleted."
+        // Same identifier: replaces the "… ended, Transcribing…" banner.
+        let request = UNNotificationRequest(identifier: "call-recording",
+                                            content: content,
+                                            trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+
     /// The meeting looks over; ask whether to stop. `recordingStart` ties the
     /// answer to this recording so a late click can't stop a newer one.
     func postMeetingEndedPrompt(meetingName: String, reason: MeetingEndTracker.Reason, recordingStart: Date) {
