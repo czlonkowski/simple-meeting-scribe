@@ -1028,7 +1028,9 @@ final class AppState {
         /// Does NOT reflect background transcription — see `isProcessing`.
         var isBusy: Bool { if case .idle = self { return false } else { return true } }
     }
-    var recordingState: RecordingState = .idle
+    var recordingState: RecordingState = .idle {
+        didSet { detector?.setPaused(recordingState.isBusy) }
+    }
     var elapsedSeconds: Int = 0
     /// RMS of the mic stream (0–1ish).
     var currentMicRMS: Float = 0

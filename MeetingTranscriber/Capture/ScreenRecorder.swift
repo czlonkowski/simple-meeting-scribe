@@ -186,6 +186,10 @@ final class ScreenRecorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegat
     }
 
     private static func bestTitleMatch(in windows: [SCWindow], meeting: DetectedMeeting) -> SCWindow? {
+        if let windowTitle = meeting.windowTitle,
+           let exact = windows.first(where: { $0.title == windowTitle }) {
+            return exact
+        }
         // Meeting code = last URL path segment, e.g. "abc-defg-hij" for Meet.
         let code = URLComponents(string: meeting.url)?
             .path.split(separator: "/").last.map(String.init)

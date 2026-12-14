@@ -202,10 +202,140 @@ final class MeetingDetectorTests: XCTestCase {
     }
 
     @MainActor
+    func testPausedDetectorDoesNotQueryBrowsers() async throws {
+        let query = FakeBrowserQuery(results: [
+            chrome.bundleID: .url("https://meet.google.com/abc-defg-hij"),
+        ])
+        let detector = makeDetector(query: query, pollIntervalNanoseconds: 10_000_000)
+        var callbackCount = 0
+        detector.onMeetingDetected = { _ in callbackCount += 1 }
+
+        detector.setPaused(true)
+        detector.start()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let pausedQueries = await query.queryCount
+        XCTAssertEqual(pausedQueries, 0)
+        XCTAssertEqual(callbackCount, 0)
+
+        let detected = expectation(description: "meeting detected after resume")
+        detector.onMeetingDetected = { _ in detected.fulfill() }
+        detector.setPaused(false)
+        await fulfillment(of: [detected], timeout: 1)
+        detector.stop()
+    }
+
+    /// Dia's floating windows are invisible to AppleScript: the meeting is
+    /// found by its window title instead.
+    @MainActor
+    func testFloatingMeetWindowIsDetectedByTitle() async throws {
+        let dia = BrowserDescriptor(name: "Dia", bundleID: "company.thebrowser.dia", scriptSource: "")
+        let query = FakeBrowserQuery(results: [dia.bundleID: .url("https://calendar.google.com/")])
+        let title = "Meet – Weekly sync / Spotkanie zespołu"
+        let detected = expectation(description: "floating meeting detected")
+        let detector = makeDetector(
+            browsers: [dia],
+            query: query,
+            pollIntervalNanoseconds: 5_000_000,
+            windowTitles: { ids in
+                XCTAssertEqual(ids, [dia.bundleID])
+                return [
+                    BrowserWindowTitle(bundleID: dia.bundleID, title: "Calendar – Week of 7 December"),
+                    BrowserWindowTitle(bundleID: dia.bundleID, title: title),
+                ]
+            }
+        )
+        var meetings: [DetectedMeeting] = []
+        detector.onMeetingDetected = { meeting in
+            meetings.append(meeting)
+            detected.fulfill()
+        }
+
+        detector.start()
+        await fulfillment(of: [detected], timeout: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        detector.stop()
+
+        XCTAssertEqual(meetings.count, 1, "the same window is reported once")
+        XCTAssertEqual(meetings.first?.platform, "Google Meet")
+        XCTAssertEqual(meetings.first?.title, title)
+        XCTAssertEqual(meetings.first?.windowTitle, title)
+        XCTAssertEqual(meetings.first?.browserBundleID, dia.bundleID)
+        XCTAssertEqual(meetings.first?.url, MeetingDetector.windowURL(bundleID: dia.bundleID, title: title))
+        XCTAssertTrue(meetings.first?.url.hasPrefix("window://") ?? false)
+    }
+
+    @MainActor
+    func testURLMatchWinsOverWindowTitle() async throws {
+        let query = FakeBrowserQuery(results: [arc.bundleID: .url("https://meet.google.com/abc-defg-hij")])
+        let detected = expectation(description: "meeting detected")
+        let detector = makeDetector(
+            browsers: [arc],
+            query: query,
+            pollIntervalNanoseconds: 5_000_000,
+            windowTitles: { _ in [BrowserWindowTitle(bundleID: self.arc.bundleID, title: "Meet – abc-defg-hij")] }
+        )
+        var meetings: [DetectedMeeting] = []
+        detector.onMeetingDetected = { meeting in
+            meetings.append(meeting)
+            detected.fulfill()
+        }
+
+        detector.start()
+        await fulfillment(of: [detected], timeout: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        detector.stop()
+
+        XCTAssertEqual(meetings.map(\.url), ["https://meet.google.com/abc-defg-hij"])
+        XCTAssertNil(meetings.first?.windowTitle)
+    }
+
+    @MainActor
+    func testUnrelatedWindowTitlesAreIgnored() async throws {
+        let query = FakeBrowserQuery(results: [arc.bundleID: .noURL])
+        let detector = makeDetector(
+            browsers: [arc],
+            query: query,
+            pollIntervalNanoseconds: 5_000_000,
+            windowTitles: { _ in [
+                BrowserWindowTitle(bundleID: self.arc.bundleID, title: "Google Meet"),
+                BrowserWindowTitle(bundleID: self.arc.bundleID, title: "Meeting notes – Google Docs"),
+                BrowserWindowTitle(bundleID: "com.other.app", title: "Meet – abc-defg-hij"),
+            ] }
+        )
+        var callbackCount = 0
+        detector.onMeetingDetected = { _ in callbackCount += 1 }
+
+        detector.start()
+        try await Task.sleep(nanoseconds: 60_000_000)
+        detector.stop()
+
+        XCTAssertEqual(callbackCount, 0)
+    }
+
+    /// The bundled patterns carry the Meet title rule the fallback relies on.
+    func testBundledMeetTitlePattern() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "meeting-patterns", withExtension: "json"))
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        )
+        let patterns = try XCTUnwrap(json["patterns"] as? [[String: Any]])
+        let meet = try XCTUnwrap(patterns.first { $0["name"] as? String == "Google Meet" })
+        let regex = try NSRegularExpression(pattern: try XCTUnwrap(meet["titleRegex"] as? String))
+        func matches(_ title: String) -> Bool {
+            regex.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
+        }
+        XCTAssertTrue(matches("Meet – Weekly sync / Spotkanie zespołu"))
+        XCTAssertTrue(matches("Meet - abc-defg-hij"))
+        XCTAssertFalse(matches("Google Meet"))
+        XCTAssertFalse(matches("Meeting notes – Google Docs"))
+    }
+
+    @MainActor
     private func makeDetector(
         browsers: [BrowserDescriptor]? = nil,
         query: any BrowserURLQuerying,
-        pollIntervalNanoseconds: UInt64 = 1_000_000_000
+        pollIntervalNanoseconds: UInt64 = 1_000_000_000,
+        windowTitles: @escaping MeetingDetector.WindowTitleProvider = { _ in [] }
     ) -> MeetingDetector {
         let selectedBrowsers = browsers ?? [arc, safari, chrome]
         let ids = Set(selectedBrowsers.map(\.bundleID))
@@ -214,12 +344,14 @@ final class MeetingDetectorTests: XCTestCase {
             patterns: [
                 MeetingDetector.Pattern(
                     name: "Google Meet",
-                    regex: try! NSRegularExpression(pattern: #"meet\.google\.com/"#)
+                    regex: try! NSRegularExpression(pattern: #"meet\.google\.com/"#),
+                    titleRegex: try! NSRegularExpression(pattern: "^Meet [–—-] \\S")
                 ),
             ],
             query: query,
             pollIntervalNanoseconds: pollIntervalNanoseconds,
             runningBrowserIDs: { ids },
+            windowTitles: windowTitles,
             workspaceNotificationCenter: nil
         )
     }
@@ -230,6 +362,7 @@ private actor FakeBrowserQuery: BrowserURLQuerying {
     private let delays: [String: UInt64]
     private var concurrentQueries = 0
     private(set) var maximumConcurrentQueries = 0
+    private(set) var queryCount = 0
 
     init(
         results: [String: BrowserURLQueryResult],
@@ -240,6 +373,7 @@ private actor FakeBrowserQuery: BrowserURLQuerying {
     }
 
     func activeURL(for browser: BrowserDescriptor) async -> BrowserURLQueryResult {
+        queryCount += 1
         concurrentQueries += 1
         maximumConcurrentQueries = max(maximumConcurrentQueries, concurrentQueries)
         defer { concurrentQueries -= 1 }

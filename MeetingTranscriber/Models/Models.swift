@@ -83,6 +83,9 @@ struct DetectedMeeting: Equatable, Hashable, Identifiable {
     /// Bundle ID of the browser whose tab matched (e.g. Arc). Lets the screen
     /// recorder find the window hosting the meeting.
     var browserBundleID: String? = nil
+    /// Title of the window the meeting was found in, when it was found by its
+    /// title rather than its URL. Lets the screen recorder pick that window.
+    var windowTitle: String? = nil
     /// For calls whose remote audio ScreenCaptureKit can't capture: the
     /// processes to record with a Core Audio process tap instead.
     var tapProcessNames: [String] = []
